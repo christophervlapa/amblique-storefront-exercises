@@ -16,9 +16,11 @@
 import { type ReactElement, Suspense, lazy, startTransition, useState, useEffect, useRef } from 'react';
 import type { ShopperProducts } from '@salesforce/storefront-next-runtime/scapi';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { useProductView } from '@/providers/product-view';
 import { useCurrentVariant } from '@/hooks/product/use-current-variant';
-import { isProductSet, isProductBundle } from '@/lib/product-utils';
+import { useSelectedVariations } from '@/hooks/product/use-selected-variations';
+import { isProductSet, isProductBundle, getDisplayVariationValues } from '@/lib/product-utils';
 import { useCheckAndExecutePendingAction } from '@/hooks/check-and-execute-pending-action';
 import { useTranslation } from 'react-i18next';
 import { UITarget } from '@/targets/ui-target';
@@ -64,6 +66,7 @@ export default function ProductCartActions({
     const isProductABundle = isProductBundle(product);
 
     const currentVariant = useCurrentVariant({ product });
+    const selectedAttributes = useSelectedVariations({ product });
 
     // Get shared state from context
     const {
@@ -141,7 +144,7 @@ export default function ProductCartActions({
 
         const observer = new IntersectionObserver(
             ([entry]) => {
-                console.log('ATC INTERSECT')
+
                 // If the trigger el is NOT visible, the button should stick
                 setIsSticky(!entry.isIntersecting);
             },
@@ -167,6 +170,27 @@ export default function ProductCartActions({
 
     }, []);
 
+
+    const renderAtcButton = (label: string) => (
+        <Button
+            data-testid="add-to-cart"
+            onClick={() => void onAddOrUpdateToCart()}
+            disabled={!canAddToCart || isAddingToOrUpdatingCart}
+            className="w-full"
+            size="lg">
+            {label}
+        </Button>
+    );
+
+    const defaultLabel = isEditMode
+        ? t('updateCart')
+        : isAddingToOrUpdatingCart ? t('addingToCart') : t('addToCart');
+
+    const stickyLabel = isMasterOrVariantProduct && !currentVariant && !isProductASet && !isProductABundle
+        ? t('selectOptions')
+        : defaultLabel;
+
+    const hasPartialSelection = Object.keys(selectedAttributes).length > 0;
 
     return (
         <div className="mt-6">
@@ -202,35 +226,43 @@ export default function ProductCartActions({
                 )}
 
                 {/* Standard layout: single Add to Cart / Update button */}
-                {/* PART B add to cart button */}
+                {/* [!] CVL - I'm not testing the CTA as it broke the API last time I think... */}
                 {!isCompactAddMode && !isProductASet && !isProductABundle && (
                     <>
-                        <div ref={defaultATCButtonRef}></div>
-                        { isSticky ? (
-                                // STICKY add to card
-                                <Button
-                                    data-cvl="sticky"
-                                    
-                                    data-testid="add-to-cart"
-                                    onClick={() => void onAddOrUpdateToCart()}
-                                    disabled={!canAddToCart || isAddingToOrUpdatingCart}
-                                    className={`w-full ${isSticky ? 'fixed left-0 z-1000 -bottom-9 transform transition-transform duration-300 ease-in -translate-y-9' : ''}`}
-                                    size="lg">
-                                    {isEditMode ? t('updateCart') : isAddingToOrUpdatingCart ? t('addingToCart') : t('addToCart')}
-                                </Button>
-                            ) : (
-                                // DEFAULT add to cart
-                                <Button
-                                    data-testid="add-to-cart"
-                                    onClick={() => void onAddOrUpdateToCart()}
-                                    disabled={!canAddToCart || isAddingToOrUpdatingCart}
-                                    className={`w-full ${isSticky ? 'hidden' : ''}`}
-                                    size="lg">
-                                    {isEditMode ? t('updateCart') : isAddingToOrUpdatingCart ? t('addingToCart') : t('addToCart')}
-                                </Button>
-                            )
-                        }
-                        
+                        {/* Sentinel for IntersectionObserver */}
+                        <div ref={defaultATCButtonRef} />
+
+                        {/* Default in-flow button */}
+                        {renderAtcButton(defaultLabel)}
+
+                        {/* Sticky overlay — mobile only, slides up from bottom */}
+                        <div
+                            data-cvl="sticky"
+                            className={cn(
+                                'fixed bottom-0 left-0 right-0 z-50 md:hidden',
+                                'bg-background border-t border-border p-4',
+                                'transform transition-transform duration-300 ease-out',
+                                isSticky ? 'translate-y-0' : 'translate-y-full'
+                            )}
+                        >
+                            <div className="mb-3 flex flex-col gap-1">
+                                <p className="text-sm font-medium">{product.name}</p>
+                                {isMasterOrVariantProduct && !isProductASet && !isProductABundle && (
+                                    hasPartialSelection ? (
+                                        <p className="text-xs text-muted-foreground">
+                                            {Object.entries(
+                                                getDisplayVariationValues(product.variationAttributes ?? [], selectedAttributes)
+                                            )
+                                            .map(([attr, val]) => `${attr}: ${val}`)
+                                            .join(' / ')}
+                                        </p>
+                                    ) : (
+                                        <p className="text-destructive text-xs">{t('selectOptions')}</p>
+                                    )
+                                )}
+                            </div>
+                            {renderAtcButton(stickyLabel)}
+                        </div>
                     </>
                 )}
 
