@@ -414,14 +414,9 @@ const DynamicImage = ({
     // Apply object-fit to imageProps
     const objectFitClass = getObjectFitClass(objectFit);
 
-
-    // PART A: image zoom: Classes for zoomer
-    const imageZoomDesktopClasses = `w-full h-full object-cover transition-transform duration-150 ease-out hover:scale-150 cursor-move`;
-    const imageZoomMobileClasses = `cursor-pointer`;
-
     const effectiveImageProps = {
         ...imageProps,
-        className: cn(objectFitClass, imageProps.className, (isMobile ? imageZoomMobileClasses : imageZoomDesktopClasses)),
+        className: cn(objectFitClass, imageProps.className),
         loading: effectiveLoading,
         fetchPriority: effectivePriority,
         alt,
@@ -496,18 +491,12 @@ const DynamicImage = ({
 
     }
 
-    // Use useCallback for efficiency
-    const handleDesktopZoom = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
-        imageZoomerDesktop(event);
-    }, []);
-
 
 
     return (
         <>
             <div
             ref={imageContainerRef}
-            onMouseMove={!isMobile ? handleDesktopZoom : undefined}
             className={`${cn(styleClasses, className)} ${keyboardZoomed ? 'scale-150' : ''}`}
             {...rest}>
                 {responsiveImageProps.sources.length > 0 ? (
