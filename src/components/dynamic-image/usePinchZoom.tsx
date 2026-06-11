@@ -20,7 +20,7 @@ export const usePinchZoom = (containerRef: RefObject<HTMLDivElement | null>, isM
         if (!container || !isMobile) return;
 
         const handleTouchStart = (e: TouchEvent) => {
-            console.log('handleTouchStart ', e.touches.length);
+
             if (e.touches.length === 2) {
                 e.preventDefault();
                 const dist = getDistance(e.touches);

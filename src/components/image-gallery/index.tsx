@@ -18,6 +18,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DynamicImage } from '@/components/dynamic-image';
 import ImageNavArrows from '@/components/image-nav-arrows';
 import { useTranslation } from 'react-i18next';
+import { useSwipe } from '@/hooks/use-swipe';
 import { cn } from '@/lib/utils';
 import { UITarget } from '@/targets/ui-target';
 
@@ -99,6 +100,17 @@ export default function ImageGallery({
         hoverSideRef.current = e.clientX - rect.left < rect.width / 2 ? 'left' : 'right';
     }, []);
 
+    const swipeHandlers = useSwipe({
+        onSwipeLeft: useCallback(() => {
+            if (window.matchMedia('(min-width: 1024px)').matches) return;
+            setSelectedImageIndex((prev) => (prev + 1) % images.length);
+        }, [images.length]),
+        onSwipeRight: useCallback(() => {
+            if (window.matchMedia('(min-width: 1024px)').matches) return;
+            setSelectedImageIndex((prev) => (prev - 1 + images.length) % images.length);
+        }, [images.length]),
+    });
+
     useEffect(() => {
         // When images change (e.g., color variant changes), try to preserve the selected index
         // Only reset to 0 if the current index is out of bounds for the new images array
@@ -141,7 +153,8 @@ export default function ImageGallery({
                     className="relative aspect-square overflow-hidden rounded-none bg-muted"
                     onMouseEnter={handleMouseEnter}
                     onMouseLeave={handleMouseLeave}
-                    onMouseMove={hasMultipleImages ? handleMouseMove : undefined}>
+                    onMouseMove={hasMultipleImages ? handleMouseMove : undefined}
+                    {...(hasMultipleImages ? swipeHandlers : {})}>
                     {hasMultipleImages ? (
                         images.map((image, index) => (
                             <div
@@ -170,13 +183,23 @@ export default function ImageGallery({
                             priority={eager ? 'high' : undefined}
                         />
                     )}
-                    {/* {showNavigationArrows && hasMultipleImages && (
-                        <ImageNavArrows
-                            imageCount={images.length}
-                            onIndexChange={setSelectedImageIndex}
-                            size={navigationArrowSize}
-                        />
-                    )} */}
+                    {hasMultipleImages && (
+                        <div
+                            aria-hidden="true"
+                            className="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5">
+                            {images.map((_, index) => (
+                                <span
+                                    key={index}
+                                    className={cn(
+                                        'block size-6 rounded-full opacity-60',
+                                        displayIndex === index
+                                            ? 'bg-black'
+                                            : 'border border-black bg-transparent'
+                                    )}
+                                />
+                            ))}
+                        </div>
+                    )}
                 </div>
 
                 {/* Thumbnail Navigation */}

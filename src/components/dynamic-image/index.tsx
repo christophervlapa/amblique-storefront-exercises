@@ -459,7 +459,6 @@ const DynamicImage = ({
         const handleKeyDown = (event: any) => {
             
             if (event.key === 'Escape') {
-                console.log('ESC KEY',event);
                 setKeyboardZoomed(false);
             }
         };
