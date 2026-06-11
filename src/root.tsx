@@ -677,7 +677,8 @@ export default function App({
                     <PageDesignerInit />
                     <Outlet />
                 </PageDesignerProvider>
-                <TrackingConsentBanner />
+                {/* CVL this was breaking on mobile so hiding */}
+                {/* <TrackingConsentBanner /> */}
                 {typeof window !== 'undefined' && <PageViewTracker />}
             </UITargetProviders>
             {(appConfig.commerceAgent?.enabled === 'true' || appConfig.commerceAgent?.enabled === true) && (

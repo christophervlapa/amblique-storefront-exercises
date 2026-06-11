@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { type ReactElement, Suspense, lazy, startTransition, useState, useEffect } from 'react';
+import { type ReactElement, Suspense, lazy, startTransition, useState, useEffect, useRef } from 'react';
 import type { ShopperProducts } from '@salesforce/storefront-next-runtime/scapi';
 import { Button } from '@/components/ui/button';
 import { useProductView } from '@/providers/product-view';
@@ -129,12 +129,44 @@ export default function ProductCartActions({
     // Defer ExpressPayments loading until after initial render to improve Lighthouse performance
     const [shouldLoadExpressPayments, setShouldLoadExpressPayments] = useState(false);
 
+    // Sticky ATC
+    const [isSticky, setIsSticky] = useState(false);
+    const defaultATCButtonRef = useRef(null);
+
     useEffect(() => {
         // Use startTransition to mark this as non-urgent, allowing initial render to complete first
         startTransition(() => {
             setShouldLoadExpressPayments(true);
         });
+
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                console.log('ATC INTERSECT')
+                // If the trigger el is NOT visible, the button should stick
+                setIsSticky(!entry.isIntersecting);
+            },
+            {
+                root: null, // default to browser viewport
+                threshold: 0, // trigger as 1px enters or leaves viewport
+            }
+            );
+
+            // 2. Start tracking the sentinel element
+            const currentATC = defaultATCButtonRef.current;
+
+            if (currentATC) {
+                observer.observe(currentATC);
+            }
+
+            // 3. Clean up the observer on unmount
+            return () => {
+            if (currentATC) {
+                observer.unobserve(currentATC);
+            }
+        };
+
     }, []);
+
 
     return (
         <div className="mt-6">
@@ -161,7 +193,7 @@ export default function ProductCartActions({
                                 onClick={onBuyNow}
                                 disabled={!canAddToCart}
                                 variant="outline"
-                                className="w-full"
+                                className="w-full absolute top-0"
                                 size="lg">
                                 {t('buyItNow')}
                             </Button>
@@ -170,15 +202,36 @@ export default function ProductCartActions({
                 )}
 
                 {/* Standard layout: single Add to Cart / Update button */}
+                {/* PART B add to cart button */}
                 {!isCompactAddMode && !isProductASet && !isProductABundle && (
-                    <Button
-                        data-testid="add-to-cart"
-                        onClick={() => void onAddOrUpdateToCart()}
-                        disabled={!canAddToCart || isAddingToOrUpdatingCart}
-                        className="w-full"
-                        size="lg">
-                        {isEditMode ? t('updateCart') : isAddingToOrUpdatingCart ? t('addingToCart') : t('addToCart')}
-                    </Button>
+                    <>
+                        <div ref={defaultATCButtonRef}></div>
+                        { isSticky ? (
+                                // STICKY add to card
+                                <Button
+                                    data-cvl="sticky"
+                                    
+                                    data-testid="add-to-cart"
+                                    onClick={() => void onAddOrUpdateToCart()}
+                                    disabled={!canAddToCart || isAddingToOrUpdatingCart}
+                                    className={`w-full ${isSticky ? 'fixed left-0 z-1000 -bottom-9 transform transition-transform duration-300 ease-in -translate-y-9' : ''}`}
+                                    size="lg">
+                                    {isEditMode ? t('updateCart') : isAddingToOrUpdatingCart ? t('addingToCart') : t('addToCart')}
+                                </Button>
+                            ) : (
+                                // DEFAULT add to cart
+                                <Button
+                                    data-testid="add-to-cart"
+                                    onClick={() => void onAddOrUpdateToCart()}
+                                    disabled={!canAddToCart || isAddingToOrUpdatingCart}
+                                    className={`w-full ${isSticky ? 'hidden' : ''}`}
+                                    size="lg">
+                                    {isEditMode ? t('updateCart') : isAddingToOrUpdatingCart ? t('addingToCart') : t('addToCart')}
+                                </Button>
+                            )
+                        }
+                        
+                    </>
                 )}
 
                 {/* Express Payments — standard layout only, vertical for PDP */}

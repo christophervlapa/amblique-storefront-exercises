@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { type ElementType, type ImgHTMLAttributes, useMemo } from 'react';
+import { type ElementType, type ImgHTMLAttributes, useEffect, useMemo, useCallback, useState, useRef } from 'react';
 import { preload } from 'react-dom';
 import type { ComponentDesignMetadata } from '@salesforce/storefront-next-runtime/design/react';
 import { useConfig } from '@salesforce/storefront-next-runtime/config';
@@ -31,6 +31,9 @@ import { Component } from '@/lib/decorators/component';
 import { AttributeDefinition } from '@/lib/decorators/attribute-definition';
 import { RegionDefinition } from '@/lib/decorators/region-definition';
 import type { ComponentType } from '@/components/region';
+// import { X } from 'lucide-react';
+
+import { usePinchZoom } from './usePinchZoom';
 
 interface DynamicImageProps {
     src: string;
@@ -312,6 +315,26 @@ const parseDimensionsString = (value?: string | DynamicImageDimensions): Dynamic
  * @see {@link https://help.salesforce.com/s/articleView?id=cc.b2c_image_transformation_service.htm&type=5}
  * @see {@link https://react.dev/reference/react-dom/preload}
  */
+
+// PART A: determine mobile or not
+const useIsMobileDevice = () => {
+    const [isMobile, setIsMobile] = useState(false);
+
+    useEffect(() => {
+
+        // set classes for image
+        
+        setIsMobile(window.innerWidth < 768);
+        
+        const handleResize = () => setIsMobile(window.innerWidth < 768);
+        window.addEventListener('resize', handleResize);
+        return () => window.removeEventListener('resize', handleResize);
+    }, []);
+
+    return isMobile;
+};
+
+
 const DynamicImage = ({
     src,
     alt = '',
@@ -335,6 +358,9 @@ const DynamicImage = ({
     data: _data,
     ...rest
 }: DynamicImageProps) => {
+
+    const isMobile = useIsMobileDevice();
+
     const config = useConfig<AppConfig>();
     const {
         images: {
@@ -387,9 +413,15 @@ const DynamicImage = ({
 
     // Apply object-fit to imageProps
     const objectFitClass = getObjectFitClass(objectFit);
+
+
+    // PART A: image zoom: Classes for zoomer
+    const imageZoomDesktopClasses = `w-full h-full object-cover transition-transform duration-150 ease-out hover:scale-150 cursor-move`;
+    const imageZoomMobileClasses = `cursor-pointer`;
+
     const effectiveImageProps = {
         ...imageProps,
-        className: cn(objectFitClass, imageProps.className),
+        className: cn(objectFitClass, imageProps.className, (isMobile ? imageZoomMobileClasses : imageZoomDesktopClasses)),
         loading: effectiveLoading,
         fetchPriority: effectivePriority,
         alt,
@@ -418,19 +450,92 @@ const DynamicImage = ({
         });
     }
 
+    // get the image container
+    const imageContainerRef = useRef<HTMLDivElement>(null);
+    // set the initial scale of the image
+
+    const [ imgCoords, setImgCoords ] = useState({ x: 0, y: 0 });
+
+    // KEYBOARD zoom
+    const [ keyboardZoomed, setKeyboardZoomed ] = useState<boolean>(false);
+
+    // KEYBOARD close zoom
+    useEffect(() => {
+        const handleKeyDown = (event: any) => {
+            
+            if (event.key === 'Escape') {
+                console.log('ESC KEY',event);
+                setKeyboardZoomed(false);
+            }
+        };
+
+        // Bind listener to the document
+        document.addEventListener('keyup', handleKeyDown);
+
+        // Clean up listener when component unmounts
+        return () => {
+        document.removeEventListener('keyup', handleKeyDown);
+        };
+    }, []);
+
+    // MOBILE image zoom
+    const { scale, pan } = usePinchZoom(imageContainerRef, isMobile);
+
+    // DESKTOP Image zoom functionality
+    const imageZoomerDesktop = (event: React.MouseEvent<HTMLDivElement>) => {
+
+        // get the div bounding box so we can move with mouse
+        const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+
+        // move the image according to mouse move, but also multiply by 100 so that it drags image around or else
+        // it only moves by 1px
+        const x = ((event.clientX - left) / width) * 100;
+        const y = ((event.clientY - top) / height) * 100;
+
+        setImgCoords({ x, y });
+
+    }
+
+    // Use useCallback for efficiency
+    const handleDesktopZoom = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+        imageZoomerDesktop(event);
+    }, []);
+
+
+
     return (
         <>
-            <div className={cn(styleClasses, className)} {...rest}>
+            <div
+            ref={imageContainerRef}
+            onMouseMove={!isMobile ? handleDesktopZoom : undefined}
+            className={`${cn(styleClasses, className)} ${keyboardZoomed ? 'scale-150' : ''}`}
+            {...rest}>
                 {responsiveImageProps.sources.length > 0 ? (
                     <picture>
                         {responsiveImageProps.sources.map(({ type, srcSet, sizes, media }, idx) => (
                             // eslint-disable-next-line react/no-array-index-key
                             <source key={idx} type={type} {...(media && { media })} sizes={sizes} srcSet={srcSet} />
                         ))}
-                        <ImageComponent {...effectiveImageProps} />
+                        {/* PART A: Using style so we don't have to mess around with the tailwind transform-origin */}
+                        <ImageComponent 
+                        {...effectiveImageProps} 
+                        onFocus={() => setKeyboardZoomed(true)}
+                        onBlur={() => setKeyboardZoomed(false)}
+                        style={{ 
+                            transformOrigin: `${imgCoords.x}% ${imgCoords.y}%`, 
+                            transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`}} 
+                            tabIndex="0" />
                     </picture>
                 ) : (
-                    <ImageComponent {...effectiveImageProps} />
+                    <ImageComponent 
+                    {...effectiveImageProps} 
+                    onFocus={() => setKeyboardZoomed(true)}
+                    onBlur={() => setKeyboardZoomed(false)}
+                    style={{ 
+                        transformOrigin: `${imgCoords.x}% ${imgCoords.y}%`, 
+                        transform: `translate(${pan.x}px, ${pan.y}px) 
+                        scale(${scale})`}} 
+                        tabIndex="0" />
                 )}
             </div>
         </>
