@@ -476,23 +476,6 @@ const DynamicImage = ({
     // MOBILE image zoom
     const { scale, pan } = usePinchZoom(imageContainerRef, isMobile);
 
-    // DESKTOP Image zoom functionality
-    const imageZoomerDesktop = (event: React.MouseEvent<HTMLDivElement>) => {
-
-        // get the div bounding box so we can move with mouse
-        const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
-
-        // move the image according to mouse move, but also multiply by 100 so that it drags image around or else
-        // it only moves by 1px
-        const x = ((event.clientX - left) / width) * 100;
-        const y = ((event.clientY - top) / height) * 100;
-
-        setImgCoords({ x, y });
-
-    }
-
-
-
     return (
         <>
             <div

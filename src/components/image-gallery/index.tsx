@@ -40,6 +40,7 @@ interface ImageGalleryProps {
 }
 
 const THUMBNAIL_SCROLL_OFFSET = 200;
+const HOVER_CYCLE_INTERVAL_MS = 1500;
 
 export default function ImageGallery({
     images,
@@ -50,6 +51,10 @@ export default function ImageGallery({
     productName,
 }: ImageGalleryProps): ReactElement {
     const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+    const [hoverIndex, setHoverIndex] = useState(0);
+    const [isHovering, setIsHovering] = useState(false);
+    const hoverSideRef = useRef<'left' | 'right'>('right');
+    const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const thumbStripRef = useRef<HTMLDivElement>(null);
     const handleScrollThumbnailsLeft = useCallback(() => {
         thumbStripRef.current?.scrollBy({ left: -THUMBNAIL_SCROLL_OFFSET, behavior: 'smooth' });
@@ -64,6 +69,36 @@ export default function ImageGallery({
         }
     }, []);
 
+    const stopCycle = useCallback(() => {
+        if (intervalRef.current) {
+            clearInterval(intervalRef.current);
+            intervalRef.current = null;
+        }
+    }, []);
+
+    const handleMouseEnter = useCallback(() => {
+        if (images.length <= 1 || !window.matchMedia('(min-width: 1024px)').matches) return;
+        setHoverIndex(selectedImageIndex);
+        setIsHovering(true);
+        intervalRef.current = setInterval(() => {
+            setHoverIndex((prev) =>
+                hoverSideRef.current === 'right'
+                    ? (prev + 1) % images.length
+                    : (prev - 1 + images.length) % images.length
+            );
+        }, HOVER_CYCLE_INTERVAL_MS);
+    }, [images.length, selectedImageIndex]);
+
+    const handleMouseLeave = useCallback(() => {
+        setIsHovering(false);
+        stopCycle();
+    }, [stopCycle]);
+
+    const handleMouseMove = useCallback((e: MouseEvent<HTMLDivElement>) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        hoverSideRef.current = e.clientX - rect.left < rect.width / 2 ? 'left' : 'right';
+    }, []);
+
     useEffect(() => {
         // When images change (e.g., color variant changes), try to preserve the selected index
         // Only reset to 0 if the current index is out of bounds for the new images array
@@ -75,11 +110,15 @@ export default function ImageGallery({
         });
     }, [images]);
 
+    useEffect(() => () => stopCycle(), [stopCycle]);
+
     const { t: tCommon } = useTranslation('common');
     const { t: tProduct } = useTranslation('product');
 
+    const hasMultipleImages = images.length > 1;
+    const displayIndex = isHovering && hasMultipleImages ? hoverIndex : selectedImageIndex;
     // The first image is the fallback image. It's needed for when `images` are just updated, and the `selectedImageIndex` goes out of bound and is soon to be reset.
-    const selectedImage = images[selectedImageIndex] ?? images[0];
+    const selectedImage = images[displayIndex] ?? images[0];
 
     if (!images || images.length === 0) {
         return (
@@ -98,22 +137,46 @@ export default function ImageGallery({
         <UITarget targetId="sfcc.pdp.products.gallery">
             <div className="space-y-4">
                 {/* Main Image */}
-                <div className="relative aspect-square overflow-hidden rounded-none bg-muted">
-                    <DynamicImage
-                        src={`${selectedImage.src}[?sw={width}]`}
-                        alt={selectedImage.alt || imageAltFallback}
-                        widths={['100vw', '680px']}
-                        className="w-full h-full object-cover object-center [&_img]:object-contain! [&_img]:h-full! [&_img]:max-w-full! [&_img]:mx-auto!"
-                        loading={eager ? 'eager' : 'lazy'}
-                        priority={eager ? 'high' : undefined}
-                    />
-                    {showNavigationArrows && images.length > 1 && (
+                <div
+                    className="relative aspect-square overflow-hidden rounded-none bg-muted"
+                    onMouseEnter={handleMouseEnter}
+                    onMouseLeave={handleMouseLeave}
+                    onMouseMove={hasMultipleImages ? handleMouseMove : undefined}>
+                    {hasMultipleImages ? (
+                        images.map((image, index) => (
+                            <div
+                                key={image.src}
+                                className={cn(
+                                    'absolute inset-0 transition-opacity duration-300',
+                                    displayIndex === index ? 'opacity-100' : 'opacity-0'
+                                )}>
+                                <DynamicImage
+                                    src={`${image.src}[?sw={width}]`}
+                                    alt={image.alt || imageAltFallback}
+                                    widths={['100vw', '680px']}
+                                    className="w-full h-full object-cover object-center [&_img]:object-contain! [&_img]:h-full! [&_img]:max-w-full! [&_img]:mx-auto!"
+                                    loading={index === 0 ? 'eager' : 'lazy'}
+                                    priority={index === 0 && eager ? 'high' : undefined}
+                                />
+                            </div>
+                        ))
+                    ) : (
+                        <DynamicImage
+                            src={`${selectedImage.src}[?sw={width}]`}
+                            alt={selectedImage.alt || imageAltFallback}
+                            widths={['100vw', '680px']}
+                            className="w-full h-full object-cover object-center [&_img]:object-contain! [&_img]:h-full! [&_img]:max-w-full! [&_img]:mx-auto!"
+                            loading={eager ? 'eager' : 'lazy'}
+                            priority={eager ? 'high' : undefined}
+                        />
+                    )}
+                    {/* {showNavigationArrows && hasMultipleImages && (
                         <ImageNavArrows
                             imageCount={images.length}
                             onIndexChange={setSelectedImageIndex}
                             size={navigationArrowSize}
                         />
-                    )}
+                    )} */}
                 </div>
 
                 {/* Thumbnail Navigation */}
