@@ -130,6 +130,7 @@ export default function ProductCartActions({
     };
 
     // Defer ExpressPayments loading until after initial render to improve Lighthouse performance
+    const [isMounted, setIsMounted] = useState(false);
     const [shouldLoadExpressPayments, setShouldLoadExpressPayments] = useState(false);
 
     // Sticky ATC
@@ -137,6 +138,7 @@ export default function ProductCartActions({
     const defaultATCButtonRef = useRef(null);
 
     useEffect(() => {
+        setIsMounted(true);
         // Use startTransition to mark this as non-urgent, allowing initial render to complete first
         startTransition(() => {
             setShouldLoadExpressPayments(true);
@@ -236,7 +238,7 @@ export default function ProductCartActions({
                         {renderAtcButton(defaultLabel)}
 
                         {/* Sticky overlay — mobile only, slides up from bottom */}
-                        <div
+                        {isMounted && <div
                             data-cvl="sticky"
                             className={cn(
                                 'fixed bottom-0 left-0 right-0 z-50 md:hidden',
@@ -262,7 +264,7 @@ export default function ProductCartActions({
                                 )}
                             </div>
                             {renderAtcButton(stickyLabel)}
-                        </div>
+                        </div>}
                     </>
                 )}
 
