@@ -51,6 +51,7 @@ export default function ImageGallery({
     horizontalThumbnails = false,
     productName,
 }: ImageGalleryProps): ReactElement {
+    const [isMounted, setIsMounted] = useState(false);
     const [selectedImageIndex, setSelectedImageIndex] = useState(0);
     const [hoverIndex, setHoverIndex] = useState(0);
     const [isHovering, setIsHovering] = useState(false);
@@ -123,6 +124,7 @@ export default function ImageGallery({
     }, [images]);
 
     useEffect(() => () => stopCycle(), [stopCycle]);
+    useEffect(() => { setIsMounted(true); }, []);
 
     const { t: tCommon } = useTranslation('common');
     const { t: tProduct } = useTranslation('product');
@@ -151,11 +153,15 @@ export default function ImageGallery({
                 {/* Main Image */}
                 <div
                     className="relative aspect-square overflow-hidden rounded-none bg-muted"
-                    onMouseEnter={handleMouseEnter}
-                    onMouseLeave={handleMouseLeave}
-                    onMouseMove={hasMultipleImages ? handleMouseMove : undefined}
-                    {...(hasMultipleImages ? swipeHandlers : {})}>
-                    {hasMultipleImages ? (
+                    {...(isMounted && hasMultipleImages
+                        ? {
+                              onMouseEnter: handleMouseEnter,
+                              onMouseLeave: handleMouseLeave,
+                              onMouseMove: handleMouseMove,
+                              ...swipeHandlers,
+                          }
+                        : {})}>
+                    {isMounted && hasMultipleImages ? (
                         images.map((image, index) => (
                             <div
                                 key={image.src}
@@ -183,7 +189,7 @@ export default function ImageGallery({
                             priority={eager ? 'high' : undefined}
                         />
                     )}
-                    {hasMultipleImages && (
+                    {isMounted && hasMultipleImages && (
                         <div
                             aria-hidden="true"
                             className="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5">
